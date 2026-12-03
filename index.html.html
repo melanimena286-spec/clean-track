@@ -1,0 +1,1756 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#059669">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="CleanTrack">
+    <title>CleanTrack - Control de Aseo y Desinfección</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Phosphor Icons para iconografía limpia y táctil -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <!-- Escáner QR con cámara -->
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+    <!-- Configuración dinámica del Manifiesto PWA -->
+    <link id="pwa-manifest" rel="manifest" href="">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        emerald: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                            800: '#065f46',
+                            900: '#064e3b',
+                        },
+                        sky: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            -webkit-tap-highlight-color: transparent;
+            background-color: #f8fafc;
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        @keyframes scanLine {
+            0%, 100% { top: 10%; }
+            50% { top: 85%; }
+        }
+        .qr-scan-line {
+            animation: scanLine 2s ease-in-out infinite;
+        }
+
+        @media print {
+            body {
+                background-color: #ffffff !important;
+                color: #000000 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .print-card {
+                border: 1px solid #cbd5e1 !important;
+                box-shadow: none !important;
+                break-inside: avoid;
+                margin-bottom: 12px !important;
+            }
+            #main-container {
+                max-width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased pb-24 md:pb-10">
+
+    <!-- ENCABEZADO SUPERIOR (Sticky) -->
+    <header class="sticky top-0 z-30 bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-600 text-white shadow-md no-print">
+        <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="bg-white/20 p-2 rounded-xl backdrop-blur-sm">
+                    <i class="ph-bold ph-sparkle text-2xl text-emerald-100"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight tracking-tight">CleanTrack Pro</h1>
+                    <p class="text-xs text-emerald-100 font-medium">Aseo y Desinfección</p>
+                </div>
+            </div>
+
+            <!-- Reloj y Fecha en Tiempo Real -->
+            <div class="text-right bg-emerald-900/30 px-3 py-1.5 rounded-xl border border-emerald-400/20">
+                <div id="live-clock" class="font-mono font-bold text-base sm:text-lg tracking-wider leading-none text-white">
+                    00:00:00
+                </div>
+                <div id="live-date" class="text-[11px] sm:text-xs text-emerald-100 mt-0.5 capitalize">
+                    Cargando fecha...
+                </div>
+            </div>
+        </div>
+
+        <!-- Barra de Navegación Desktop -->
+        <nav class="hidden md:flex max-w-4xl mx-auto px-4 border-t border-emerald-500/30 bg-emerald-800/20">
+            <button onclick="switchTab('registro')" id="nav-desk-registro" class="flex-1 py-2.5 text-sm font-semibold border-b-2 border-white text-white flex items-center justify-center gap-2 transition">
+                <i class="ph-bold ph-check-square-offset text-lg"></i> Registrar Tarea
+            </button>
+            <button onclick="switchTab('bitacora')" id="nav-desk-bitacora" class="flex-1 py-2.5 text-sm font-semibold border-b-2 border-transparent text-emerald-100 hover:text-white flex items-center justify-center gap-2 transition">
+                <i class="ph-bold ph-clipboard-text text-lg"></i> Bitácora e Historial
+                <span id="badge-count-desk" class="bg-white text-emerald-800 text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+            </button>
+            <button onclick="switchTab('ajustes')" id="nav-desk-ajustes" class="flex-1 py-2.5 text-sm font-semibold border-b-2 border-transparent text-emerald-100 hover:text-white flex items-center justify-center gap-2 transition">
+                <i class="ph-bold ph-users-three text-lg"></i> Equipo y Zonas
+            </button>
+        </nav>
+    </header>
+
+    <!-- ENCABEZADO SOLO PARA IMPRESIÓN / AUDITORÍA -->
+    <div class="hidden print-only p-6 border-b-2 border-slate-800 mb-6">
+        <div class="flex justify-between items-start">
+            <div>
+                <h1 class="text-2xl font-bold uppercase tracking-wide text-slate-900">Planilla Oficial de Aseo y Desinfección</h1>
+                <p class="text-sm text-slate-600 mt-1">Registro de Control Sanitario y Trazabilidad Operativa</p>
+            </div>
+            <div class="text-right text-sm">
+                <p><strong>Fecha de Emisión:</strong> <span id="print-generated-date"></span></p>
+                <p><strong>Total Registros:</strong> <span id="print-total-records"></span></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- CONTENEDOR PRINCIPAL -->
+    <main id="main-container" class="max-w-4xl mx-auto px-4 pt-4">
+
+        <!-- VISTA 1: REGISTRO RÁPIDO DE TAREA -->
+        <section id="view-registro" class="space-y-4">
+
+            <!-- Tarjeta Automática de Ubicación y Zona -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-bold uppercase tracking-wider text-emerald-700 flex items-center gap-1.5">
+                        <i class="ph-fill ph-map-pin text-base"></i> 1. Lugar y Ubicación Automática
+                    </span>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="refreshGPS()" class="text-xs bg-sky-50 hover:bg-sky-100 text-sky-700 font-semibold px-2.5 py-1.5 rounded-lg flex items-center gap-1 transition active:scale-95" title="Actualizar GPS">
+                            <i id="gps-icon" class="ph-bold ph-crosshair"></i> GPS
+                        </button>
+                        <button type="button" onclick="openQRModal()" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold px-2.5 py-1.5 rounded-lg flex items-center gap-1 transition active:scale-95">
+                            <i class="ph-bold ph-qr-code"></i> Escanear QR
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Estado GPS en tiempo real -->
+                <div id="gps-status-box" class="bg-slate-50 border border-slate-200/70 rounded-xl p-2.5 mb-3 flex items-center justify-between gap-2 text-xs">
+                    <div class="flex items-center gap-2 overflow-hidden">
+                        <span id="gps-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+                        <div class="truncate">
+                            <p id="gps-text" class="font-medium text-slate-700 truncate">Detectando ubicación automática...</p>
+                            <p id="gps-coords" class="text-[11px] text-slate-500 font-mono truncate">Esperando señal satelital / red</p>
+                        </div>
+                    </div>
+                    <span id="gps-badge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-600 shrink-0">AUTO</span>
+                </div>
+
+                <!-- Selector Rápido de Zonas -->
+                <label class="block text-xs font-semibold text-slate-500 mb-2">Selecciona el área o zona a intervenir:</label>
+                <div id="zone-selector-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+            </div>
+
+            <!-- Tarjeta de Selección de Responsable -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-bold uppercase tracking-wider text-emerald-700 flex items-center gap-1.5">
+                        <i class="ph-fill ph-user-circle-check text-base"></i> 2. Responsable del Turno
+                    </span>
+                    <button type="button" onclick="openQuickAddModal('staff')" class="text-xs text-sky-600 hover:text-sky-800 font-semibold flex items-center gap-1">
+                        <i class="ph-bold ph-plus"></i> Nuevo integrante
+                    </button>
+                </div>
+
+                <div id="staff-selector-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+            </div>
+
+            <!-- Tarjeta de Checklist de Aseo y Desinfección -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-emerald-700 flex items-center gap-1.5">
+                            <i class="ph-fill ph-list-checks text-base"></i> 3. Protocolo de Aseo y Desinfección
+                        </span>
+                        <p id="selected-zone-subtitle" class="text-xs text-slate-500 mt-0.5">Tareas para: <strong class="text-slate-700">Seleccione una zona</strong></p>
+                    </div>
+                    <button type="button" onclick="toggleAllTasks()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-2.5 py-1.5 rounded-lg transition active:scale-95">
+                        Marcar todas
+                    </button>
+                </div>
+
+                <div id="tasks-checklist" class="space-y-2"></div>
+
+                <!-- Campo de Observaciones y Estado de Insumos -->
+                <div class="mt-4 pt-3 border-t border-slate-100">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <label for="task-notes" class="text-xs font-semibold text-slate-600">Observaciones o novedades (opcional):</label>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="appendNote('Insumos completos')" class="text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full hover:bg-emerald-100 transition">+ Insumos OK</button>
+                            <button type="button" onclick="appendNote('Reponer desinfectante')" class="text-[11px] bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full hover:bg-amber-100 transition">+ Reponer químico</button>
+                            <button type="button" onclick="appendNote('Reponer papel/jabón')" class="text-[11px] bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full hover:bg-amber-100 transition">+ Reponer papel</button>
+                        </div>
+                    </div>
+                    <textarea id="task-notes" rows="2" placeholder="Ej. Se aplicó amonio cuaternario al 5%, sin novedades..." class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none transition"></textarea>
+                </div>
+            </div>
+       
+
+          <div class="space-y-2 pt-1">
+    <label class="block text-xs font-semibold text-slate-700">
+        Evidencia fotográfica (opcional):
+    </label>
+    <div class="flex items-center gap-2">
+        <label for="evidence-photo-input" class="flex-1 cursor-pointer py-2.5 px-3 rounded-xl border border-dashed border-emerald-400 bg-emerald-50/60 hover:bg-emerald-50 text-emerald-800 text-xs font-semibold flex items-center justify-center gap-2 transition">
+            <i class="ph-bold ph-camera text-base"></i>
+            <span id="photo-btn-label">Tomar o subir foto</span>
+        </label>
+        <button type="button" id="remove-photo-btn" onclick="clearEvidencePhoto()" class="hidden px-3 py-2.5 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 text-xs font-semibold">
+            <i class="ph-bold ph-trash"></i>
+        </button>
+    </div>
+    <input type="file" id="evidence-photo-input" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoUpload(event)">
+    <div id="photo-preview-wrapper" class="hidden mt-2">
+        <img id="photo-preview-img" src="" alt="Vista previa" class="w-full max-h-48 object-cover rounded-xl border border-slate-200">
+    </div>
+</div>
+            <!-- Botón Principal de Registro -->
+            <div class="pt-1">
+                <button type="button" onclick="submitLog()" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-base sm:text-lg py-4 px-6 rounded-2xl shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-3 transition transform active:scale-[0.98]">
+                    <i class="ph-bold ph-check-circle text-2xl"></i>
+                    <span>GUARDAR REGISTRO AHORA</span>
+                </button>
+                <p class="text-center text-[11px] text-slate-400 mt-2">
+                    Se estampará automáticamente la hora exacta, fecha y coordenadas de validación.
+                </p>
+            </div>
+        </section>
+
+        <!-- VISTA 2: BITÁCORA / HISTORIAL EN TIEMPO REAL Y AUDITORÍA -->
+        <section id="view-bitacora" class="hidden space-y-4">
+
+            <div class="grid grid-cols-3 gap-2.5 sm:gap-4 no-print">
+                <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm">
+                    <p class="text-[11px] sm:text-xs font-semibold text-slate-500">Registros Hoy</p>
+                    <p id="stat-today" class="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-0.5">0</p>
+                </div>
+                <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm">
+                    <p class="text-[11px] sm:text-xs font-semibold text-slate-500">Zonas Cubiertas</p>
+                    <p id="stat-zones" class="text-xl sm:text-2xl font-extrabold text-sky-600 mt-0.5">0/0</p>
+                </div>
+                <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm">
+                    <p class="text-[11px] sm:text-xs font-semibold text-slate-500">Total Histórico</p>
+                    <p id="stat-total" class="text-xl sm:text-2xl font-extrabold text-slate-700 mt-0.5">0</p>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm space-y-3 no-print">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="font-bold text-slate-800 flex items-center gap-2 text-sm sm:text-base">
+                        <i class="ph-bold ph-funnel text-emerald-600"></i> Filtros y Exportación
+                    </h2>
+                    <div class="flex items-center gap-2">
+                        <button onclick="exportCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-sm transition active:scale-95">
+                            <i class="ph-bold ph-file-xls text-base"></i> Excel / CSV
+                        </button>
+                        <button onclick="prepareAndPrint()" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-sm transition active:scale-95">
+                            <i class="ph-bold ph-printer text-base"></i> Imprimir / PDF
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Fecha</label>
+                        <input type="date" id="filter-date" onchange="renderLogs()" class="w-full text-xs sm:text-sm rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Zona / Lugar</label>
+                        <select id="filter-zone" onchange="renderLogs()" class="w-full text-xs sm:text-sm rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 outline-none focus:border-emerald-500">
+                            <option value="ALL">Todas las zonas</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Responsable</label>
+                        <select id="filter-staff" onchange="renderLogs()" class="w-full text-xs sm:text-sm rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 outline-none focus:border-emerald-500">
+                            <option value="ALL">Todo el equipo</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex justify-between items-center pt-1 text-xs">
+                    <button onclick="resetFilters()" class="text-sky-600 hover:underline font-medium">Ver todos los registros (limpiar filtros)</button>
+                    <button onclick="confirmClearDemoData()" class="text-rose-600 hover:underline font-medium flex items-center gap-1">
+                        <i class="ph-bold ph-trash"></i> Limpiar historial
+                    </button>
+                </div>
+            </div>
+
+            <div id="logs-container" class="space-y-3"></div>
+        </section>
+
+        <!-- VISTA 3: GESTIÓN DE EQUIPO, ZONAS Y CÓDIGOS QR -->
+        <section id="view-ajustes" class="hidden space-y-4">
+
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <h2 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                            <i class="ph-bold ph-users text-emerald-600"></i> Equipo de Trabajo
+                        </h2>
+                        <p class="text-xs text-slate-500">Personal autorizado para registrar tareas</p>
+                    </div>
+                    <button onclick="openQuickAddModal('staff')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
+                        <i class="ph-bold ph-user-plus"></i> Agregar
+                    </button>
+                </div>
+                <div id="settings-staff-list" class="divide-y divide-slate-100"></div>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <h2 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                            <i class="ph-bold ph-buildings text-sky-600"></i> Zonas y Puntos de Control
+                        </h2>
+                        <p class="text-xs text-slate-500">Áreas físicas y vinculación GPS / QR</p>
+                    </div>
+                    <button onclick="openQuickAddModal('zone')" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
+                        <i class="ph-bold ph-plus-circle"></i> Nueva Zona
+                    </button>
+                </div>
+                <div id="settings-zones-list" class="divide-y divide-slate-100"></div>
+            </div>
+
+            <div class="bg-slate-100 rounded-2xl p-4 border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div>
+                    <h3 class="font-bold text-slate-700 text-sm">Datos de Demostración</h3>
+                    <p class="text-xs text-slate-500">Recarga registros de ejemplo de hoy para probar reportes.</p>
+                </div>
+                <button onclick="loadSampleData(true)" class="w-full sm:w-auto bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold text-xs px-4 py-2.5 rounded-xl shadow-sm transition">
+                    Cargar Ejemplos de Hoy
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- BARRA DE NAVEGACIÓN INFERIOR PARA MÓVILES -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 shadow-[0_-4px_12px_rgba(0,0,0,0.05)] z-30 flex justify-around items-center py-1.5 px-2 no-print">
+        <button onclick="switchTab('registro')" id="nav-mob-registro" class="flex-1 flex flex-col items-center justify-center py-1.5 rounded-xl text-emerald-600 font-bold transition">
+            <i class="ph-fill ph-check-square-offset text-2xl"></i>
+            <span class="text-[11px] mt-0.5">Registrar</span>
+        </button>
+        <button onclick="switchTab('bitacora')" id="nav-mob-bitacora" class="flex-1 flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-medium relative transition">
+            <i class="ph-bold ph-clipboard-text text-2xl"></i>
+            <span class="text-[11px] mt-0.5">Bitácora</span>
+            <span id="badge-count-mob" class="absolute top-1 right-1/4 bg-emerald-600 text-white text-[10px] font-bold px-1.5 rounded-full">0</span>
+        </button>
+        <button onclick="switchTab('ajustes')" id="nav-mob-ajustes" class="flex-1 flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-medium transition">
+            <i class="ph-bold ph-users-three text-2xl"></i>
+            <span class="text-[11px] mt-0.5">Equipo/Zonas</span>
+        </button>
+    </nav>
+
+    <!-- MODAL 1: ESCÁNER QR DE ZONA -->
+    <div id="qr-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-3xl max-w-sm w-full overflow-hidden shadow-2xl">
+            <div class="bg-slate-900 text-white p-4 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="ph-bold ph-qr-code text-emerald-400 text-xl"></i>
+                    <h3 class="font-bold text-sm">Escáner QR de Punto de Control</h3>
+                </div>
+                <button onclick="closeQRModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="ph-bold ph-x text-xl"></i>
+                </button>
+            </div>
+
+            <div class="p-5 text-center">
+                <p class="text-xs text-slate-600 mb-3">
+                    Apunta la cámara al código QR de la zona o elige una etiqueta rápida de respaldo:
+                </p>
+
+                <div id="qr-reader" class="w-full max-w-xs min-h-[220px] mx-auto mb-3 rounded-xl overflow-hidden bg-slate-100"></div>
+                <p id="qr-camera-status" class="text-[11px] text-slate-500 text-center mb-3"></p>
+
+                <div id="qr-quick-buttons" class="grid grid-cols-2 gap-2 max-h-40 overflow-y-auto p-1"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: AGREGAR INTEGRANTE O ZONA -->
+    <div id="add-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="add-modal-title" class="font-bold text-lg text-slate-800">Agregar</h3>
+                <button onclick="closeAddModal()" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="ph-bold ph-x text-xl"></i>
+                </button>
+            </div>
+
+            <form id="add-modal-form" onsubmit="handleAddSubmit(event)" class="space-y-4">
+                <input type="hidden" id="add-modal-type">
+
+                <div>
+                    <label id="add-modal-label-1" class="block text-xs font-bold text-slate-600 mb-1">Nombre</label>
+                    <input type="text" id="add-modal-input-1" required placeholder="" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200">
+                </div>
+
+                <div id="add-modal-field-2">
+                    <label id="add-modal-label-2" class="block text-xs font-bold text-slate-600 mb-1">Cargo / Detalle</label>
+                    <input type="text" id="add-modal-input-2" placeholder="" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200">
+                </div>
+
+                <div id="add-modal-gps-link" class="hidden bg-sky-50 p-3 rounded-xl border border-sky-100 text-xs text-sky-800 flex items-center gap-2">
+                    <input type="checkbox" id="link-current-gps" checked class="rounded text-emerald-600 w-4 h-4">
+                    <label for="link-current-gps">Vincular coordenadas GPS actuales a esta zona para detección automática futura.</label>
+                </div>
+
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="closeAddModal()" class="flex-1 py-2.5 rounded-xl border border-slate-200 font-semibold text-sm text-slate-600 hover:bg-slate-50">Cancelar</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 3: CONFIRMACIÓN PERSONALIZADA -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl text-center">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-3">
+                <i class="ph-bold ph-warning text-2xl"></i>
+            </div>
+            <h3 id="confirm-title" class="font-bold text-lg text-slate-800 mb-1">¿Estás seguro?</h3>
+            <p id="confirm-message" class="text-xs text-slate-500 mb-5">Esta acción no se puede deshacer.</p>
+            <div class="flex gap-2">
+                <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl border border-slate-200 font-semibold text-sm text-slate-600 hover:bg-slate-50">Cancelar</button>
+                <button id="confirm-action-btn" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm">Sí, continuar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST DE NOTIFICACIÓN FLOTANTE -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-4 no-print">
+        <div id="toast-inner" class="bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-sm font-semibold border border-white/10">
+            <i id="toast-icon" class="ph-fill ph-check-circle text-emerald-400 text-xl"></i>
+            <span id="toast-text">Registro guardado</span>
+        </div>
+    </div>
+
+    <script>
+        // -------------------------------------------------------------
+        // 1. CONFIGURACIÓN PWA DINÁMICA (Manifest + Service Worker Blob)
+        // -------------------------------------------------------------
+        (function setupPWA() {
+            const manifestData = {
+                name: "CleanTrack Pro - Aseo y Desinfección",
+                short_name: "CleanTrack",
+                start_url: "./",
+                display: "standalone",
+                background_color: "#f8fafc",
+                theme_color: "#059669",
+                orientation: "portrait-primary",
+                icons: [
+                    {
+                        src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23059669'/%3E%3Cpath d='M50 20 L58 42 L80 50 L58 58 L50 80 L42 58 L20 50 L42 42 Z' fill='white'/%3E%3C/svg%3E",
+                        sizes: "192x192",
+                        type: "image/svg+xml"
+                    }
+                ]
+            };
+            const manifestBlob = new Blob([JSON.stringify(manifestData)], { type: 'application/json' });
+            const manifestURL = URL.createObjectURL(manifestBlob);
+            const manifestEl = document.getElementById('pwa-manifest');
+            if (manifestEl) manifestEl.setAttribute('href', manifestURL);
+
+            if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+                const swCode = `
+                    const CACHE_NAME = 'cleantrack-v1';
+                    self.addEventListener('install', e => {
+                        self.skipWaiting();
+                    });
+                    self.addEventListener('activate', e => {
+                        e.waitUntil(clients.claim());
+                    });
+                    self.addEventListener('fetch', e => {
+                        if (e.request.method !== 'GET') return;
+                        e.respondWith(
+                            fetch(e.request).catch(() => caches.match(e.request))
+                        );
+                    });
+                `;
+                const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                const swURL = URL.createObjectURL(swBlob);
+                navigator.serviceWorker.register(swURL).catch(() => {});
+            }
+        })();
+
+        // -------------------------------------------------------------
+        // 2. ESTADO DE LA APLICACIÓN Y PERSISTENCIA LOCALSTORAGE
+        // -------------------------------------------------------------
+        const STORAGE_KEY = 'cleantrack_pro_data_v1';
+        const FIREBASE_DB_URL ='https://cleantrack-pro-1dd3f-default-rtdb.firebaseio.com';
+
+        const DEFAULT_ZONES = [
+            {
+            id: 'zn-Monumento',
+                name: 'Monumento Baños',
+                icon: 'ph-map-pin',
+                qrCode: 'QR-Monumento-01',
+                coords: null,
+                tasks: [
+                    'sanitarios-orinales',
+                    'Mesones-Lavamanos',
+                    'Griferias',
+                    'Luminarias',
+                    'Espejos',
+                    'Dispensadore',
+                    'Paredes',
+                    'puertas',
+                    'Vidrios',
+                    'pisos',
+                ]
+            },
+            {
+                id: 'Terraza',
+                name: 'Terraza Baños',
+                icon: 'ph-toilet',
+                qrCode: 'QR-BANOS-02',
+                coords: null,
+                tasks: [
+                    'sanitarios-orinales',
+                    'Mesones-Lavamanos',
+                    'Griferias',
+                    'Luminarias',
+                    'Espejos',
+                    'Dispensadore',
+                    'Paredes',
+                    'puertas',
+                    'Vidrios',
+                    'pisos',
+
+                ]
+            },
+           {
+    id: 'zn-oficina',
+    name: 'Baños Damas Oficina',
+    icon: 'ph-buildings',
+    qrCode: 'QR-Oficina-03',
+    coords: null,
+    tasks: [
+        'sanitarios-orinales',
+        'Mesones-Lavamanos',
+        'Griferias',
+        'Luminarias',
+        'Espejos',
+        'Dispensadore',
+        'Paredes',
+        'puertas',
+        'Vidrios',
+        'pisos'
+    ]
+},
+{
+    id: 'zn-banos-caballeros',
+    name: 'Baños Caballeros Oficina',
+    icon: 'ph-toilet',
+    qrCode: 'QR-Oficina-03',
+    coords: null,
+    tasks: [
+        'sanitarios-orinales',
+        'Mesones-Lavamanos',
+        'Griferias',
+        'Luminarias',
+        'Espejos',
+        'Dispensadore',
+        'Paredes',
+        'puertas',
+        'Vidrios',
+        'pisos'
+    ]
+},
+                
+
+            {
+                id: 'zn-ASEO GENERAL EN AREAS SUPERFICIALES',
+                name: 'ZN Taquilla',
+                icon: 'ph-ticket',
+                qrCode: 'QR-Taquilla-04',
+                coords: null,
+                tasks: [
+                    'Oficinas',
+                    'Equipos',
+                    'Torniquetes',
+                    'Barandas de Acceso',
+                    'Mobiliario Edificio Bienvenida'
+                ]
+            },
+            {
+                id: 'zn-Auditorio',
+                name: 'Auditorio',
+                icon: 'ph-microphone-stage',
+                qrCode: 'QR-AUDITORIO-05',
+                coords: null,
+                tasks: [
+                    'Desinfección de mesas, escritorios y sillas',
+                    'Limpieza de interruptores, barandas y picaportes',
+                    'Recolección de residuos en puntos ecológicos',
+                    'Trapeado y aromatización del ambiente',
+                    'Pasillos Auditorio'
+
+                ]
+            },
+           {
+                id: 'zn-Cuartos Tecnicos-Bodegas',
+                name: 'Zona RESIDUOS SOLIDOS',
+                icon: 'ph-wrench',
+                qrCode: 'QR-BODEGAS-06',
+                coords: null,
+                tasks: [
+                    
+                    'Recolección de residuos en puntos ecológicos',
+
+                 ]
+             },
+
+
+           {
+                id: 'zn-ASEO GENERAL MODULOS Y BANCAS',
+                name: 'ASEO GENERAL MODULOS Y BANCAS',
+                icon: 'ph-park',
+                qrCode: 'QR-MODULOSYBANCAS-07',
+                coords: null,
+                tasks: [
+                    'Bancas zona terraza',
+                    'Bancas zonas Monumento',
+                ]
+            },
+
+
+
+                               
+            
+        ];
+
+        const DEFAULT_STAFF = [
+                  { id: 'st-1', name: 'Lina Fernanda Lemos', role: 'Oficios Varios', color: 'bg-emerald-600' },
+            { id: 'st-2', name: 'Leidy Lorena Salas', role: 'Oficios Varios', color: 'bg-sky-600' },
+            { id: 'st-3', name: 'luceida Osnas', role: 'Oficios Varios', color: 'bg-teal-600' }, 
+            { id: 'st-4', name: 'Heber Hernan Astaiza', role: 'Toderos', color: 'bg-violet-600' },
+            { id: 'st-5', name: 'Luis Fernando Velasco', role: 'Toderos', color: 'bg-blue-600' },
+            { id: 'st-6', name: 'Juan David Jimenez', role: 'Toderos', color: 'bg-cyan-600' },
+            { id: 'st-7', name: 'Yadira Velez', role: 'Oficios Varios', color: 'bg-indigo-600' },
+
+   ];
+
+        let state = {
+            zones: [],
+            staff: [],
+            logs: [],
+            selectedZoneId: null,
+            selectedStaffId: null,
+            checkedTasks: [],
+            photoBase64: null,
+            gps: {
+                lat: null,
+                lng: null,
+                accuracy: null,
+                method: 'Detección automática',
+                statusText: 'Detectando ubicación automática...',
+                coordsText: 'Esperando señal satelital / red',
+                ok: false
+            }
+        };
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    state.zones = Array.isArray(parsed.zones) && parsed.zones.length ? parsed.zones : [...DEFAULT_ZONES];
+                    state.staff = Array.isArray(parsed.staff) && parsed.staff.length ? parsed.staff : [...DEFAULT_STAFF];
+                    state.logs = Array.isArray(parsed.logs) ? parsed.logs : [];
+                } else {
+                    state.zones = JSON.parse(JSON.stringify(DEFAULT_ZONES));
+                    state.staff = JSON.parse(JSON.stringify(DEFAULT_STAFF));
+                    state.logs = [];
+                }
+            } catch (e) {
+                state.zones = JSON.parse(JSON.stringify(DEFAULT_ZONES));
+                state.staff = JSON.parse(JSON.stringify(DEFAULT_STAFF));
+                state.logs = [];
+            }
+
+            if (!state.selectedZoneId && state.zones.length) {
+                state.selectedZoneId = state.zones[0].id;
+            }
+            if (!state.selectedStaffId && state.staff.length) {
+                state.selectedStaffId = state.staff[0].id;
+            }
+            syncTasksForSelectedZone();
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    zones: state.zones,
+                    staff: state.staff,
+                    logs: state.logs
+                }));
+            } catch (e) {
+                console.warn('No se pudo guardar en localStorage:', e);
+            }
+        }
+
+        // -------------------------------------------------------------
+        // 3. NAVEGACIÓN ENTRE PESTAÑAS
+        // -------------------------------------------------------------
+        function switchTab(tabName) {
+            const views = ['registro', 'bitacora', 'ajustes'];
+            views.forEach(v => {
+                const section = document.getElementById(`view-${v}`);
+                if (section) {
+                    section.classList.toggle('hidden', v !== tabName);
+                }
+
+                const deskBtn = document.getElementById(`nav-desk-${v}`);
+                if (deskBtn) {
+                    if (v === tabName) {
+                        deskBtn.classList.add('border-white', 'text-white');
+                        deskBtn.classList.remove('border-transparent', 'text-emerald-100');
+                    } else {
+                        deskBtn.classList.remove('border-white', 'text-white');
+                        deskBtn.classList.add('border-transparent', 'text-emerald-100');
+                    }
+                }
+
+                const mobBtn = document.getElementById(`nav-mob-${v}`);
+                if (mobBtn) {
+                    if (v === tabName) {
+                        mobBtn.classList.add('text-emerald-600', 'font-bold');
+                        mobBtn.classList.remove('text-slate-500', 'font-medium');
+                    } else {
+                        mobBtn.classList.remove('text-emerald-600', 'font-bold');
+                        mobBtn.classList.add('text-slate-500', 'font-medium');
+                    }
+                }
+            });
+
+            if (tabName === 'bitacora') {
+                populateBitacoraFilters();
+                renderLogs();
+            } else if (tabName === 'ajustes') {
+                renderSettings();
+            }
+        }
+
+        // -------------------------------------------------------------
+        // 4. RELOJ EN TIEMPO REAL Y UTILIDADES DE FECHA
+        // -------------------------------------------------------------
+        function startLiveClock() {
+            function update() {
+                const now = new Date();
+                const hours = String(now.getHours()).padStart(2, '0');
+                const minutes = String(now.getMinutes()).padStart(2, '0');
+                const seconds = String(now.getSeconds()).padStart(2, '0');
+
+                const clockEl = document.getElementById('live-clock');
+                const dateEl = document.getElementById('live-date');
+
+                if (clockEl) {
+                    clockEl.textContent = `${hours}:${minutes}:${seconds}`;
+                }
+                if (dateEl) {
+                    dateEl.textContent = formatSpanishDate(now);
+                }
+            }
+            update();
+            setInterval(update, 1000);
+        }
+
+        function formatSpanishDate(dateObj) {
+            return dateObj.toLocaleDateString('es-ES', {
+                weekday: 'short',
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric'
+            });
+        }
+
+        function getTodayISO() {
+            const now = new Date();
+            const offset = now.getTimezoneOffset();
+            const localDate = new Date(now.getTime() - (offset * 60 * 1000));
+            return localDate.toISOString().split('T')[0];
+        }
+
+        // -------------------------------------------------------------
+        // 5. GEOLOCALIZACIÓN AUTOMÁTICA
+        // -------------------------------------------------------------
+        function refreshGPS() {
+            const dot = document.getElementById('gps-dot');
+            const text = document.getElementById('gps-text');
+            const coords = document.getElementById('gps-coords');
+            const badge = document.getElementById('gps-badge');
+            const icon = document.getElementById('gps-icon');
+
+            if (icon) icon.classList.add('animate-spin');
+            if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0';
+            if (text) text.textContent = 'Obteniendo ubicación GPS...';
+            if (coords) coords.textContent = 'Solicitando permiso de ubicación';
+            if (badge) {
+                badge.textContent = 'GPS';
+                badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-sky-100 text-sky-800 shrink-0';
+            }
+
+            if (!navigator.geolocation) {
+                if (icon) icon.classList.remove('animate-spin');
+                if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0';
+                if (text) text.textContent = 'GPS no soportado en este navegador';
+                if (coords) coords.textContent = 'Puedes validar por QR o seleccionar zona manualmente';
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    if (icon) icon.classList.remove('animate-spin');
+                    const lat = pos.coords.latitude;
+                    const lng = pos.coords.longitude;
+                    const acc = Math.round(pos.coords.accuracy);
+
+                    state.gps = {
+                        lat,
+                        lng,
+                        accuracy: acc,
+                        method: 'GPS',
+                        statusText: `Ubicación verificada (±${acc}m)`,
+                        coordsText: `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
+                        ok: true
+                    };
+
+                    if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0';
+                    if (text) text.textContent = state.gps.statusText;
+                    if (coords) coords.textContent = state.gps.coordsText;
+                    if (badge) {
+                        badge.textContent = 'GPS OK';
+                        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 shrink-0';
+                    }
+                },
+                (err) => {
+                    if (icon) icon.classList.remove('animate-spin');
+                    state.gps.ok = false;
+                    if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0';
+                    if (text) text.textContent = 'GPS no disponible o sin permiso';
+                    if (coords) coords.textContent = 'Usa Escanear QR o selecciona la zona directamente';
+                    if (badge) {
+                        badge.textContent = 'MANUAL';
+                        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 shrink-0';
+                    }
+                },
+                { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
+            );
+        }
+
+        // -------------------------------------------------------------
+        // 6. RENDERIZADO DE ZONAS, RESPONSABLES Y CHECKLIST
+        // -------------------------------------------------------------
+        function syncTasksForSelectedZone() {
+            const zone = state.zones.find(z => z.id === state.selectedZoneId);
+            state.checkedTasks = zone ? [] : [];
+        }
+
+        function selectZone(zoneId) {
+            state.selectedZoneId = zoneId;
+            syncTasksForSelectedZone();
+            renderZones();
+            renderTasksChecklist();
+        }
+        function selectStaff(staffId) {
+            state.selectedStaffId = staffId;
+            renderStaff();
+        }
+
+        function renderZones() {
+            const grid = document.getElementById('zone-selector-grid');
+            if (!grid) return;
+
+            grid.innerHTML = state.zones.map(z => {
+                const active = z.id === state.selectedZoneId;
+                return `
+                    <button type="button" onclick="selectZone('${z.id}')" class="p-3 rounded-xl border text-left transition flex items-center gap-2.5 active:scale-[0.98] ${
+                        active
+                            ? 'bg-emerald-50 border-emerald-600 text-emerald-900 shadow-sm ring-1 ring-emerald-600'
+                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-white hover:border-slate-300'
+                    }">
+                        <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                            active ? 'bg-emerald-600 text-white' : 'bg-white text-slate-500 border border-slate-200'
+                        }">
+                            <i class="ph-bold ${z.icon || 'ph-map-pin'} text-lg"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold truncate">${escapeHTML(z.name)}</p>
+                            <p class="text-[10px] font-mono text-slate-400 truncate">${escapeHTML(z.qrCode || 'QR-ZONA')}</p>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderStaff() {
+            const grid = document.getElementById('staff-selector-grid');
+            if (!grid) return;
+
+            grid.innerHTML = state.staff.map(s => {
+                const active = s.id === state.selectedStaffId;
+                return `
+                    <button type="button" onclick="selectStaff('${s.id}')" class="p-2.5 rounded-xl border text-left transition active:scale-[0.98] ${
+                        active
+                            ? 'bg-sky-50 border-sky-600 text-sky-950 shadow-sm ring-1 ring-sky-600'
+                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-white hover:border-slate-300'
+                    }">
+                        <p class="text-xs font-bold truncate">${escapeHTML(s.name)}</p>
+                        <p class="text-[10px] text-slate-500 truncate">${escapeHTML(s.role || 'Operativo')}</p>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderTasksChecklist() {
+            const container = document.getElementById('tasks-checklist');
+            const subtitle = document.getElementById('selected-zone-subtitle');
+            const zone = state.zones.find(z => z.id === state.selectedZoneId);
+
+            if (!container) return;
+
+            if (!zone) {
+                if (subtitle) subtitle.innerHTML = 'Tareas para: <strong class="text-slate-700">Seleccione una zona</strong>';
+                container.innerHTML = '<p class="text-xs text-slate-400 py-4 text-center">No hay zona seleccionada.</p>';
+                return;
+            }
+
+            if (subtitle) {
+                subtitle.innerHTML = `Tareas para: <strong class="text-emerald-700">${escapeHTML(zone.name)}</strong>`;
+            }
+
+            container.innerHTML = zone.tasks.map((taskText, idx) => {
+                const isChecked = state.checkedTasks.includes(idx);
+                return `
+                    <button type="button" onclick="toggleTask(${idx})" class="w-full p-3 rounded-xl border text-left flex items-center gap-3 transition active:scale-[0.99] ${
+                        isChecked
+                            ? 'bg-emerald-50/70 border-emerald-300 text-slate-800'
+                            : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'
+                    }">
+                        <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition ${
+                            isChecked ? 'bg-emerald-600 text-white' : 'border-2 border-slate-300 bg-white'
+                        }">
+                            ${isChecked ? '<i class="ph-bold ph-check text-sm"></i>' : ''}
+                        </div>
+                        <span class="text-xs sm:text-sm font-medium ${isChecked ? 'text-slate-800' : 'text-slate-500'}">${escapeHTML(taskText)}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function toggleTask(idx) {
+            const pos = state.checkedTasks.indexOf(idx);
+            if (pos >= 0) {
+                state.checkedTasks.splice(pos, 1);
+            } else {
+                state.checkedTasks.push(idx);
+            }
+            renderTasksChecklist();
+        }
+
+        function toggleAllTasks() {
+            const zone = state.zones.find(z => z.id === state.selectedZoneId);
+            if (!zone) return;
+            if (state.checkedTasks.length === zone.tasks.length) {
+                state.checkedTasks = [];
+            } else {
+                state.checkedTasks = zone.tasks.map((_, i) => i);
+            }
+            renderTasksChecklist();
+        }
+
+        function appendNote(textToAdd) {
+            const notesEl = document.getElementById('task-notes');
+            if (!notesEl) return;
+            const current = notesEl.value.trim();
+            if (!current) {
+                notesEl.value = textToAdd;
+            } else if (!current.includes(textToAdd)) {
+                notesEl.value = `${current}. ${textToAdd}`;
+            }
+            notesEl.focus();
+        }
+
+        // -------------------------------------------------------------
+        // 7. ESCÁNER QR CON CÁMARA REAL + RESPALDO MANUAL
+        // -------------------------------------------------------------
+        let qrScannerInstance = null;
+
+        function setQRStatus(msg) {
+            const statusEl = document.getElementById('qr-camera-status');
+            if (statusEl) statusEl.textContent = msg || '';
+        }
+
+        async function startRealQRScanner() {
+            const readerEl = document.getElementById('qr-reader');
+            if (!readerEl) return;
+
+            if (!window.Html5Qrcode) {
+                setQRStatus('Cámara no disponible sin conexión; usa la selección rápida de abajo.');
+                return;
+            }
+
+           const onScanSuccess = (decodedText) => {
+                const codigoLeido = (decodedText || '').trim().toLowerCase();
+                const zonaEncontrada = (state.zones || []).find(z =>
+                    (z.qrCode || '').trim().toLowerCase() === codigoLeido ||
+                    (z.id || '').trim().toLowerCase() === codigoLeido
+                );
+
+                if (zonaEncontrada) {
+                    simulateQRScan(zonaEncontrada.id);
+                } else {
+                    setQRStatus(`Código "${(decodedText || '').trim()}" no coincide con ninguna zona.`);
+                }
+            };
+
+            const onScanError = () => {};
+
+            try {
+                if (!qrScannerInstance) {
+                    qrScannerInstance = new Html5Qrcode('qr-reader');
+                }
+                if (qrScannerInstance.isScanning) return;
+
+                setQRStatus('Iniciando cámara...');
+
+                try {
+                    await qrScannerInstance.start(
+                        { facingMode: 'environment' },
+                        { fps: 10, qrbox: { width: 220, height: 220 } },
+                        onScanSuccess,
+                        onScanError
+                    );
+                } catch (cameraErr) {
+                    const cameras = await Html5Qrcode.getCameras();
+                    if (!cameras || cameras.length === 0) {
+                        throw cameraErr;
+                    }
+                    await qrScannerInstance.start(
+                        cameras[0].id,
+                        { fps: 10, qrbox: { width: 220, height: 220 } },
+                        onScanSuccess,
+                        onScanError
+                    );
+                }
+
+                setQRStatus('Apunta la cámara al código QR de la zona...');
+            } catch (err) {
+                setQRStatus('No se pudo abrir la cámara. Revisa permisos en el navegador o usa los botones de abajo.');
+            }
+        }
+
+        async function stopRealQRScanner() {
+            if (qrScannerInstance && qrScannerInstance.isScanning) {
+                try {
+                    await qrScannerInstance.stop();
+                } catch (err) {
+                    // Ignora errores al detener si ya estaba detenida
+                }
+            }
+            setQRStatus('');
+        }
+
+        function openQRModal() {
+            const container = document.getElementById('qr-quick-buttons');
+            if (container && Array.isArray(state.zones)) {
+                container.innerHTML = state.zones.map(z => `
+                    <button type="button" onclick="simulateQRScan('${z.id}')" class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50 text-left transition">
+                        <i class="ph-bold ph-qr-code text-emerald-600 text-lg shrink-0"></i>
+                        <div class="truncate">
+                            <p class="text-xs font-bold text-slate-800 truncate">${escapeHTML(z.name)}</p>
+                            <p class="text-[10px] font-mono text-slate-400 truncate">${escapeHTML(z.qrCode || 'QR-ZONA')}</p>
+                        </div>
+                    </button>
+                `).join('');
+            }
+
+            const modalEl = document.getElementById('qr-modal');
+            if (modalEl) modalEl.classList.remove('hidden');
+
+            setTimeout(() => {
+                startRealQRScanner();
+            }, 120);
+        }
+
+        function closeQRModal() {
+            stopRealQRScanner();
+            const modalEl = document.getElementById('qr-modal');
+            if (modalEl) modalEl.classList.add('hidden');
+        }
+
+        function simulateQRScan(zoneId) {
+            const zone = (state.zones || []).find(z => z.id === zoneId);
+            if (!zone) return;
+
+            stopRealQRScanner();
+
+            state.gps.method = 'Escaneo QR';
+            const gpsText = document.getElementById('gps-text');
+            const gpsCoords = document.getElementById('gps-coords');
+            const gpsDot = document.getElementById('gps-dot');
+            const gpsBadge = document.getElementById('gps-badge');
+
+            if (gpsText) gpsText.textContent = `QR Escaneado: ${zone.name}`;
+            if (gpsCoords) gpsCoords.textContent = `Código: ${zone.qrCode || zone.id} • Validación física inmediata`;
+            if (gpsDot) gpsDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0';
+            if (gpsBadge) {
+                gpsBadge.textContent = 'QR OK';
+                gpsBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 shrink-0';
+            }
+
+            selectZone(zoneId);
+            closeQRModal();
+            showToast(`Zona vinculada por QR: ${zone.name}`, 'success');
+        }
+
+       
+
+      // -------------------------------------------------------------
+        // 8. GUARDAR REGISTRO Y RENDERIZAR BITÁCORA
+        // -------------------------------------------------------------
+        async function saveLogToCloud(logItem) {
+            if (!FIREBASE_DB_URL || FIREBASE_DB_URL.includes('TU-PROYECTO')) return;
+            try {
+                await fetch(`${FIREBASE_DB_URL}/logs/${encodeURIComponent(logItem.id)}.json`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(logItem)
+                });
+            } catch (err) {
+                console.warn('Sin conexión a la nube; registro conservado localmente:', err);
+            }
+        }
+
+        async function fetchLogsFromCloud() {
+            if (!FIREBASE_DB_URL || FIREBASE_DB_URL.includes('TU-PROYECTO')) return null;
+            try {
+                const res = await fetch(`${FIREBASE_DB_URL}/logs.json`);
+                if (!res.ok) return null;
+                const data = await res.json();
+                if (!data || typeof data !== 'object') return [];
+
+                return Object.values(data).sort((a, b) => {
+                    const idA = String(a?.id || '');
+                    const idB = String(b?.id || '');
+                    return idB.localeCompare(idA);
+                });
+            } catch (err) {
+                console.warn('No se pudo actualizar desde la nube; usando caché local:', err);
+                return null;
+            }
+        }
+
+        function handlePhotoUpload(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const maxWidth = 800;
+                    const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+                    canvas.width = img.width * scale;
+                    canvas.height = img.height * scale;
+
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                    // Compresión ligera para sincronizar rápido con Firebase
+                    state.photoBase64 = canvas.toDataURL('image/jpeg', 0.65);
+
+                    const previewWrap = document.getElementById('photo-preview-wrapper');
+                    const previewImg = document.getElementById('photo-preview-img');
+                    const removeBtn = document.getElementById('remove-photo-btn');
+                    const btnLabel = document.getElementById('photo-btn-label');
+
+                    if (previewImg) previewImg.src = state.photoBase64;
+                    if (previewWrap) previewWrap.classList.remove('hidden');
+                    if (removeBtn) removeBtn.classList.remove('hidden');
+                    if (btnLabel) btnLabel.textContent = 'Cambiar foto';
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearEvidencePhoto() {
+            state.photoBase64 = null;
+            const input = document.getElementById('evidence-photo-input');
+            const previewWrap = document.getElementById('photo-preview-wrapper');
+            const removeBtn = document.getElementById('remove-photo-btn');
+            const btnLabel = document.getElementById('photo-btn-label');
+
+            if (input) input.value = '';
+            if (previewWrap) previewWrap.classList.add('hidden');
+            if (removeBtn) removeBtn.classList.add('hidden');
+            if (btnLabel) btnLabel.textContent = 'Tomar o subir foto';
+        }
+
+        function submitLog() {
+            const zone = state.zones.find(z => z.id === state.selectedZoneId);
+            const staff = state.staff.find(s => s.id === state.selectedStaffId);
+
+            if (!zone) {
+                showToast('Selecciona una zona antes de guardar', 'error');
+                return;
+            }
+            if (!staff) {
+                showToast('Selecciona un responsable del turno', 'error');
+                return;
+            }
+            if (!state.checkedTasks.length) {
+                showToast('Marca al menos una tarea del protocolo', 'error');
+                return;
+            }
+
+            const now = new Date();
+            const completedTaskNames = state.checkedTasks
+                .sort((a, b) => a - b)
+                .map(idx => zone.tasks[idx])
+                .filter(Boolean);
+
+            const notesEl = document.getElementById('task-notes');
+            const notes = notesEl ? notesEl.value.trim() : '';
+
+            const newLog = {
+                id: 'log-' + Date.now(),
+                dateISO: getTodayISO(),
+                timestamp: now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+                fullDate: formatSpanishDate(now),
+                zoneId: zone.id,
+                zoneName: zone.name,
+                staffId: staff.id,
+                staffName: staff.name,
+                tasksCompleted: completedTaskNames,
+                totalTasks: zone.tasks.length,
+                notes,
+                photo: state.photoBase64 || null,
+                validationMethod: state.gps.method || 'Selección directa',
+                coords: state.gps.ok ? state.gps.coordsText : (zone.qrCode || 'N/A')
+            };
+
+            state.logs.unshift(newLog);
+            saveState();
+            updateBadges();
+            saveLogToCloud(newLog);
+
+            if (notesEl) notesEl.value = '';
+            clearEvidencePhoto();
+            showToast(`Registro guardado: ${zone.name}`, 'success');
+        }
+
+        function updateBadges() {
+            const total = state.logs.length;
+            const deskBadge = document.getElementById('badge-count-desk');
+            const mobBadge = document.getElementById('badge-count-mob');
+            if (deskBadge) deskBadge.textContent = total;
+            if (mobBadge) mobBadge.textContent = total;
+        }
+
+        function populateBitacoraFilters() {
+            const zoneSelect = document.getElementById('filter-zone');
+            const staffSelect = document.getElementById('filter-staff');
+            const dateInput = document.getElementById('filter-date');
+
+            if (dateInput && !dateInput.value) {
+                dateInput.value = getTodayISO();
+            }
+
+            if (zoneSelect) {
+                const currentVal = zoneSelect.value || 'ALL';
+                zoneSelect.innerHTML = `<option value="ALL">Todas las zonas</option>` +
+                    state.zones.map(z => `<option value="${z.id}">${escapeHTML(z.name)}</option>`).join('');
+                zoneSelect.value = currentVal;
+            }
+
+            if (staffSelect) {
+                const currentVal = staffSelect.value || 'ALL';
+                staffSelect.innerHTML = `<option value="ALL">Todo el equipo</option>` +
+                    state.staff.map(s => `<option value="${s.id}">${escapeHTML(s.name)}</option>`).join('');
+                staffSelect.value = currentVal;
+            }
+        }
+
+        function resetFilters() {
+            const dateInput = document.getElementById('filter-date');
+            const zoneSelect = document.getElementById('filter-zone');
+            const staffSelect = document.getElementById('filter-staff');
+            if (dateInput) dateInput.value = '';
+            if (zoneSelect) zoneSelect.value = 'ALL';
+            if (staffSelect) staffSelect.value = 'ALL';
+            renderLogs();
+        }
+
+        async function renderLogs() {
+            const container = document.getElementById('logs-container');
+            if (!container) return;
+
+            const cloudLogs = await fetchLogsFromCloud();
+            if (Array.isArray(cloudLogs)) {
+                state.logs = cloudLogs;
+                saveState();
+                updateBadges();
+            }
+
+            const today = getTodayISO();
+            const todayLogs = state.logs.filter(l => l.dateISO === today);
+            const uniqueTodayZones = new Set(todayLogs.map(l => l.zoneId));
+
+            const statToday = document.getElementById('stat-today');
+            const statZones = document.getElementById('stat-zones');
+            const statTotal = document.getElementById('stat-total');
+
+            if (statToday) statToday.textContent = todayLogs.length;
+            if (statZones) statZones.textContent = `${uniqueTodayZones.size}/${state.zones.length}`;
+            if (statTotal) statTotal.textContent = state.logs.length;
+
+            const dateFilter = document.getElementById('filter-date')?.value || '';
+            const zoneFilter = document.getElementById('filter-zone')?.value || 'ALL';
+            const staffFilter = document.getElementById('filter-staff')?.value || 'ALL';
+
+            const filtered = state.logs.filter(log => {
+                if (dateFilter && log.dateISO !== dateFilter) return false;
+                if (zoneFilter !== 'ALL' && log.zoneId !== zoneFilter) return false;
+                if (staffFilter !== 'ALL' && log.staffId !== staffFilter) return false;
+                return true;
+            });
+
+            if (!filtered.length) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center">
+                        <i class="ph-duotone ph-clipboard-text text-4xl text-slate-300 mb-2"></i>
+                        <p class="text-sm font-semibold text-slate-600">No hay registros con los filtros actuales</p>
+                        <p class="text-xs text-slate-400 mt-1">Guarda una tarea nueva o limpia los filtros para ver todo el historial.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(log => `
+                <article class="print-card bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="text-sm font-bold text-slate-800">${escapeHTML(log.zoneName)}</span>
+                                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                                    ${log.tasksCompleted.length}/${log.totalTasks} tareas
+                                </span>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-0.5">
+                                Responsable: <strong class="text-slate-700">${escapeHTML(log.staffName)}</strong> • ${escapeHTML(log.fullDate)} a las <span class="font-mono">${escapeHTML(log.timestamp)}</span>
+                            </p>
+                        </div>
+                        <span class="text-[10px] font-mono px-2 py-1 rounded-lg bg-slate-100 text-slate-600 shrink-0">
+                            ${escapeHTML(log.validationMethod)}
+                        </span>
+                    </div>
+
+                    <ul class="text-xs text-slate-600 space-y-1 pl-1">
+                        ${log.tasksCompleted.map(t => `<li class="flex items-center gap-1.5"><i class="ph-bold ph-check text-emerald-600"></i> ${escapeHTML(t)}</li>`).join('')}
+                    </ul>
+
+                    ${log.notes ? `<p class="text-xs bg-amber-50/80 border border-amber-200/70 text-amber-900 rounded-xl px-3 py-2"><strong>Nota:</strong> ${escapeHTML(log.notes)}</p>` : ''}
+
+                    ${log.photo ? `<div class="pt-1"><img src="${log.photo}" alt="Evidencia de limpieza" class="w-full max-h-56 object-cover rounded-xl border border-slate-200 cursor-pointer" onclick="window.open(this.src, '_blank')"></div>` : ''}
+                </article>
+            `).join('');
+
+                       }
+        // -------------------------------------------------------------
+        // 9. AJUSTES (EQUIPO Y ZONAS) + MODALES
+        // -------------------------------------------------------------
+        function renderSettings() {
+            const staffList = document.getElementById('settings-staff-list');
+            const zonesList = document.getElementById('settings-zones-list');
+
+            if (staffList) {
+                staffList.innerHTML = state.staff.map(s => `
+                    <div class="py-2.5 flex items-center justify-between gap-2">
+                        <div>
+                            <p class="text-xs sm:text-sm font-bold text-slate-800">${escapeHTML(s.name)}</p>
+                            <p class="text-xs text-slate-500">${escapeHTML(s.role || 'Operativo')}</p>
+                        </div>
+                        ${state.staff.length > 1 ? `<button onclick="deleteStaff('${s.id}')" class="text-xs text-rose-600 hover:underline font-medium">Eliminar</button>` : ''}
+                    </div>
+                `).join('');
+            }
+
+            if (zonesList) {
+                zonesList.innerHTML = state.zones.map(z => `
+                    <div class="py-2.5 flex items-center justify-between gap-2">
+                        <div>
+                            <p class="text-xs sm:text-sm font-bold text-slate-800">${escapeHTML(z.name)}</p>
+                            <p class="text-[11px] font-mono text-slate-400">QR: ${escapeHTML(z.qrCode || 'QR-ZONA')} • ${z.tasks.length} tareas</p>
+                        </div>
+                        ${state.zones.length > 1 ? `<button onclick="deleteZone('${z.id}')" class="text-xs text-rose-600 hover:underline font-medium">Eliminar</button>` : ''}
+                    </div>
+                `).join('');
+            }
+        }
+
+        function openQuickAddModal(type) {
+            const modal = document.getElementById('add-modal');
+            const typeInput = document.getElementById('add-modal-type');
+            const title = document.getElementById('add-modal-title');
+            const label1 = document.getElementById('add-modal-label-1');
+            const input1 = document.getElementById('add-modal-input-1');
+            const label2 = document.getElementById('add-modal-label-2');
+            const input2 = document.getElementById('add-modal-input-2');
+            const gpsBox = document.getElementById('add-modal-gps-link');
+
+            if (typeInput) typeInput.value = type;
+            if (input1) input1.value = '';
+            if (input2) input2.value = '';
+
+            if (type === 'staff') {
+                if (title) title.textContent = 'Nuevo Integrante';
+                if (label1) label1.textContent = 'Nombre completo';
+                if (input1) input1.placeholder = 'Ej. Valentina Gómez';
+                if (label2) label2.textContent = 'Cargo o rol';
+                if (input2) input2.placeholder = 'Ej. Auxiliar de Aseo';
+                if (gpsBox) gpsBox.classList.add('hidden');
+            } else {
+                if (title) title.textContent = 'Nueva Zona';
+                if (label1) label1.textContent = 'Nombre de la zona o área';
+                if (input1) input1.placeholder = 'Ej. Sala de Juntas Principal';
+                if (label2) label2.textContent = 'Código QR de la zona (opcional)';
+                if (input2) input2.placeholder = 'Ej. QR-SALA-JUNTAS';
+                if (gpsBox) gpsBox.classList.remove('hidden');
+            }
+
+            if (modal) modal.classList.remove('hidden');
+            if (input1) input1.focus();
+        }
+
+        function closeAddModal() {
+            const modal = document.getElementById('add-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function handleAddSubmit(event) {
+            event.preventDefault();
+            const type = document.getElementById('add-modal-type')?.value;
+            const val1 = (document.getElementById('add-modal-input-1')?.value || '').trim();
+            const val2 = (document.getElementById('add-modal-input-2')?.value || '').trim();
+
+            if (!val1) return;
+
+            if (type === 'staff') {
+                const newMember = {
+                    id: 'staff-' + Date.now(),
+                    name: val1,
+                    role: val2 || 'Operativo'
+                };
+                state.staff.push(newMember);
+                state.selectedStaffId = newMember.id;
+                saveState();
+                renderStaff();
+                renderSettings();
+                closeAddModal();
+                showToast(`Integrante agregado: ${val1}`, 'success');
+            } else {
+                const slug = val1.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 16);
+                const newZone = {
+                    id: 'zone-' + Date.now(),
+                    name: val1,
+                    icon: 'ph-map-pin',
+                    qrCode: val2 || `QR-${slug || 'ZONA'}`,
+                    coords: (document.getElementById('link-current-gps')?.checked && state.gps.ok)
+                        ? { lat: state.gps.lat, lng: state.gps.lng }
+                        : null,
+                    tasks: [
+                        'Limpieza y desinfección de superficies de contacto',
+                        'Limpieza de pisos y mobiliario',
+                        'Vaciado de residuos y verificación de insumos'
+                    ]
+                };
+                state.zones.push(newZone);
+                state.selectedZoneId = newZone.id;
+                syncTasksForSelectedZone();
+                saveState();
+                renderZones();
+                renderTasksChecklist();
+                renderSettings();
+                closeAddModal();
+                showToast(`Zona creada: ${val1}`, 'success');
+            }
+        }
+
+        function deleteStaff(id) {
+            if (state.staff.length <= 1) return;
+            state.staff = state.staff.filter(s => s.id !== id);
+            if (state.selectedStaffId === id) {
+                state.selectedStaffId = state.staff[0].id;
+            }
+            saveState();
+            renderStaff();
+            renderSettings();
+        }
+
+        function deleteZone(id) {
+            if (state.zones.length <= 1) return;
+            state.zones = state.zones.filter(z => z.id !== id);
+            if (state.selectedZoneId === id) {
+                state.selectedZoneId = state.zones[0].id;
+                syncTasksForSelectedZone();
+            }
+            saveState();
+            renderZones();
+            renderTasksChecklist();
+            renderSettings();
+        }
+
+        // -------------------------------------------------------------
+        // 10. EXPORTACIÓN CSV, IMPRESIÓN Y DATOS DE DEMOSTRACIÓN
+        // -------------------------------------------------------------
+        function exportCSV() {
+            if (!state.logs.length) {
+                showToast('No hay registros para exportar', 'info');
+                return;
+            }
+            const headers = ['Fecha', 'Hora', 'Zona', 'Responsable', 'Validacion', 'Coordenadas/QR', 'Tareas Completadas', 'Observaciones'];
+            const rows = state.logs.map(l => [
+                l.dateISO,
+                l.timestamp,
+                l.zoneName,
+                l.staffName,
+                l.validationMethod,
+                l.coords || '',
+                l.tasksCompleted.join(' | '),
+                l.notes || ''
+            ]);
+
+            const csvContent = [headers, ...rows]
+                .map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+                .join('\n');
+
+            const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `cleantrack-bitacora-${getTodayISO()}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('CSV descargado correctamente', 'success');
+        }
+
+        function prepareAndPrint() {
+            const genDate = document.getElementById('print-generated-date');
+            const totalRec = document.getElementById('print-total-records');
+            if (genDate) genDate.textContent = `${formatSpanishDate(new Date())} ${new Date().toLocaleTimeString('es-ES')}`;
+            if (totalRec) totalRec.textContent = state.logs.length;
+            window.print();
+        }
+
+        function loadSampleData(force = false) {
+            if (!force && state.logs.length > 0) return;
+            const today = getTodayISO();
+            state.logs = [
+                {
+                    id: 'sample-1',
+                    dateISO: today,
+                    timestamp: '08:15:00',
+                    fullDate: formatSpanishDate(new Date()),
+                    zoneId: 'banos-damas',
+                    zoneName: 'Baños Damas Oficina',
+                    staffId: 'staff-1',
+                    staffName: 'María Fernanda',
+                    tasksCompleted: [
+                        'Limpieza y desinfección de inodoros y grifería',
+                        'Desinfección de lavamanos, espejos y mesones',
+                        'Reposición de papel higiénico, jabón y toallas',
+                        'Trapeado con desinfectante y vaciado de papeleras'
+                    ],
+                    totalTasks: 4,
+                    notes: 'Insumos completos',
+                    validationMethod: 'Escaneo QR',
+                    coords: 'QR-BANO-DAMAS'
+                },
+                {
+                    id: 'sample-2',
+                    dateISO: today,
+                    timestamp: '08:40:00',
+                    fullDate: formatSpanishDate(new Date()),
+                    zoneId: 'banos-caballeros',
+                    zoneName: 'Baños Caballeros Oficina',
+                    staffId: 'staff-2',
+                    staffName: 'Carlos Andrés',
+                    tasksCompleted: [
+                        'Limpieza y desinfección de inodoros, orinales y grifería',
+                        'Desinfección de lavamanos, espejos y mesones',
+                        'Reposición de papel higiénico, jabón y toallas',
+                        'Trapeado con desinfectante y vaciado de papeleras'
+                    ],
+                    totalTasks: 4,
+                    notes: '',
+                    validationMethod: 'Escaneo QR',
+                    coords: 'QR-BANO-CABALLEROS'
+                }
+            ];
+            saveState();
+            updateBadges();
+            renderLogs();
+            showToast('Datos de demostración cargados', 'success');
+        }
+
+        let pendingConfirmCallback = null;
+
+        function openConfirmModal(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            const titleEl = document.getElementById('confirm-title');
+            const msgEl = document.getElementById('confirm-message');
+            const btn = document.getElementById('confirm-action-btn');
+
+            if (titleEl) titleEl.textContent = title;
+            if (msgEl) msgEl.textContent = message;
+            pendingConfirmCallback = onConfirm;
+
+            if (btn) {
+                btn.onclick = () => {
+                    closeConfirmModal();
+                    if (typeof pendingConfirmCallback === 'function') {
+                        pendingConfirmCallback();
+                    }
+                };
+            }
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirm-modal');
+            if (modal) modal.classList.add('hidden');
+            pendingConfirmCallback = null;
+        }
+
+        function confirmClearDemoData() {
+            openConfirmModal(
+                '¿Limpiar todo el historial?',
+                'Se eliminarán todos los registros guardados en la bitácora de este dispositivo.',
+                () => {
+                    state.logs = [];
+                    saveState();
+                    updateBadges();
+                    renderLogs();
+                    showToast('Historial limpiado', 'info');
+                }
+            );
+        }
+
+        // -------------------------------------------------------------
+        // 11. UTILIDADES UI Y ARRANQUE
+        // -------------------------------------------------------------
+        function escapeHTML(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        let toastTimeout;
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            const text = document.getElementById('toast-text');
+
+            if (!toast || !text) return;
+            text.textContent = message;
+
+            if (icon) {
+                if (type === 'error') {
+                    icon.className = 'ph-fill ph-warning-circle text-rose-400 text-xl';
+                } else if (type === 'info') {
+                    icon.className = 'ph-fill ph-info text-sky-400 text-xl';
+                } else {
+                    icon.className = 'ph-fill ph-check-circle text-emerald-400 text-xl';
+                }
+            }
+
+            toast.classList.remove('opacity-0', '-translate-y-4');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', '-translate-y-4');
+            }, 3000);
+        }
+
+        function initApp() {
+            loadState();
+            startLiveClock();
+            renderZones();
+            renderStaff();
+            renderTasksChecklist();
+            updateBadges();
+            refreshGPS();
+        }
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
