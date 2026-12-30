@@ -28,7 +28,8 @@
     <link id="pwa-manifest" rel="manifest" href="">
 
     <script>
-        tailwind.config = {
+        if (window.tailwind){
+     tailwind.config = {
             theme: {
                 extend: {
                     fontFamily: {
@@ -54,6 +55,7 @@
                     }
                 }
             }
+        }
         }
     </script>
 
